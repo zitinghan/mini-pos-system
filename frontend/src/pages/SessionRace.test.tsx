@@ -27,6 +27,12 @@ it('replaces a submitted dish directly through the editor', async () => {
   const view = render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/session/1']}>
     <Routes><Route path="/session/:id" element={<Session />} /></Routes></MemoryRouter></QueryClientProvider>);
   try {
+    await waitFor(() => expect(apiMock).toHaveBeenCalledWith('/table-sessions/1/customer-display/current', 'POST'));
+    apiMock.mockClear();
+    act(() => { client.setQueryData(['bill', '1'], {
+      session_id: 1, table: 'T01', status: 'OCCUPIED', items: [line], total: 2400, item_count: 3,
+    }); });
+    await waitFor(() => expect(apiMock).toHaveBeenCalledWith('/table-sessions/1/customer-display/current', 'POST'));
     fireEvent.click(await screen.findByRole('button', { name: '修改 2 × Noodles' }));
     fireEvent.change(screen.getByLabelText('更换餐点'), { target: { value: '2' } });
     fireEvent.click(screen.getByRole('button', { name: '保存修改 · RM 20.00' }));
@@ -72,6 +78,7 @@ it('keeps the next selected dish open when the previous add finishes saving', as
     if (path.endsWith('/bill')) return Promise.resolve(bill);
     if (path.endsWith('/orders')) return Promise.resolve(batches);
     if (path === '/menu') return Promise.resolve(menu);
+    if (path.endsWith('/customer-display/current')) return Promise.resolve({ status: 'sent' });
     throw new Error(`Unexpected API ${method} ${path}`);
   });
   useAuth.getState().signIn('test-token', { id: 1, name: 'test-owner', role: 'ADMIN' });

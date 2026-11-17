@@ -182,6 +182,19 @@ export default function Session() {
   };
   const ownDraft = batches.data?.find((batch) => batch.status === 'DRAFT' && batch.user_id === user?.id);
   const drafts = ownDraft?.items.filter((item) => item.status === 'DRAFT') ?? [];
+  const runningTotal = (bill.data?.total ?? 0) + (batches.data ?? [])
+    .filter((batch) => batch.status === 'DRAFT')
+    .flatMap((batch) => batch.items).filter((item) => item.status === 'DRAFT')
+    .reduce((sum, item) => sum + item.line_total, 0);
+  useEffect(() => {
+    if (!id || !bill.data || !batches.data || bill.isError || batches.isError
+      || bill.data.status !== 'OCCUPIED') return;
+    const timer = window.setTimeout(() => {
+      // The server reads the latest saved total; hardware failure must not block ordering.
+      void api(`/table-sessions/${id}/customer-display/current`, 'POST').catch(() => {});
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [id, runningTotal, bill.data?.status, !!bill.data, !!batches.data, bill.isError, batches.isError]);
   const unavailableDrafts = drafts.filter((item) => menu.data?.some((entry) => entry.id === item.menu_item_id && entry.sold_out));
   const currentChosen = chosen ? menu.data?.find((item) => item.id === chosen.id) ?? chosen : null;
   const editingMenu = editing ? menu.data?.find((item) => item.id === (replacementId ?? editing.line.menu_item_id)) : null;

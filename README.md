@@ -158,7 +158,7 @@ Use the same Compose project and persistent volume when updating or restoring an
 
 ## Kitchen printing
 
-The optional B1 customer amount display can show checkout totals and cash change.
+The optional B1 customer amount display shows the selected table's running total (including saved draft items) while ordering, then the remaining balance during checkout and cash change after payment.
 See [customer display setup](docs/customer-display.md) for the confirmed serial settings.
 
 In **Settings**, choose mock or network mode. For a physical printer, configure its private LAN IP, TCP port (default `9100`), printable dot width, text/raster mode, encoding, command profile, feed, and optional cutter.

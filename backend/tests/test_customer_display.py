@@ -51,6 +51,7 @@ def test_checkout_display_and_committed_cash_change(client, headers, monkeypatch
     assert client.post(endpoint, headers=headers, json={'expected_total': total, 'final_total': total+1}).status_code == 422
     assert client.post(endpoint, json={'expected_total': total, 'final_total': total}).status_code == 401
     send.assert_not_called()
+
     send.return_value = {'status': 'unavailable'}
     payment = client.post(f'/api/table-sessions/{session}/payments', headers=key(headers),
         json={'method': 'CASH', 'received': total+500, 'expected_total': total})
@@ -58,4 +59,31 @@ def test_checkout_display_and_committed_cash_change(client, headers, monkeypatch
     send.assert_called_once_with(500)
     send.reset_mock()
     assert client.post(endpoint, headers=headers, json={'expected_total': total, 'final_total': total}).status_code == 409
+    send.assert_not_called()
+
+
+def test_current_table_display_includes_drafts_and_rejects_late_previews(client, headers, monkeypatch):
+    session = open_session(client, headers)
+    endpoint = f'/api/table-sessions/{session}/customer-display/current'
+    send = Mock(return_value={'status': 'sent'})
+    monkeypatch.setattr(customer_display, 'show_amount', send)
+    assert client.post(endpoint).status_code == 401
+    assert client.post(endpoint, headers=headers).status_code == 200
+    send.assert_called_with(0)
+    batch = draft(client, headers, session)
+    food = catalog(client, headers)['WANTAN_MEE']
+    item = add(client, headers, batch, food).json()
+    assert client.post(endpoint, headers=headers).status_code == 200
+    send.assert_called_with(item['line_total'])
+    assert submit(client, headers, batch).status_code == 200
+    second = draft(client, headers, session)
+    extra = add(client, headers, second, food, quantity=2).json()
+    assert client.post(endpoint, headers=headers).status_code == 200
+    send.assert_called_with(item['line_total'] + extra['line_total'])
+    assert client.delete(f'/api/order-batches/{second}/items/{extra["id"]}', headers=headers).status_code == 200
+    assert client.post(endpoint, headers=headers).status_code == 200
+    send.assert_called_with(item['line_total'])
+    assert client.post(f'/api/table-sessions/{session}/checkout', headers=headers).status_code == 200
+    send.reset_mock()
+    assert client.post(endpoint, headers=headers).status_code == 409
     send.assert_not_called()

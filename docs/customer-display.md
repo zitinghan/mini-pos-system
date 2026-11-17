@@ -1,5 +1,12 @@
 # B1 customer amount display
 
+Opening a table's ordering page displays its current total, including saved draft
+items from all staff. Adding, editing, or removing items refreshes the amount after
+a short pause. Switching tables displays the newly selected table's total; changes
+from other devices appear when the page refreshes its order data (every four seconds).
+Ordering previews are rejected once checkout starts, preserving checkout amounts
+and payment change.
+
 The locally verified B1 display uses COM2, 2400 baud, 8 data bits, no parity,
 one stop bit, and no flow control. Its numeric command is `ESC @ ESC Q A`,
 followed by an ASCII amount with two decimal places and carriage return.

@@ -436,6 +436,21 @@ def payment(identity: int, data: Pay, key: str = Depends(idempotency_key), user=
         return result
 
 
+@router.post('/table-sessions/{identity}/customer-display/current')
+def current_table_display(identity: int, user=Depends(current_user)):
+    # Share the checkout lock so a delayed ordering preview cannot overwrite change.
+    with customer_display.lock:
+        with transaction() as db:
+            session = orders.active_session(db, identity)
+            if session.status != 'OCCUPIED':
+                raise HTTPException(409, 'Ordering is no longer active')
+            amount = sum(db.scalars(select(OrderItem.line_total).join(OrderBatch).where(
+                OrderBatch.session_id == identity,
+                OrderBatch.status.in_(['DRAFT', 'SUBMITTED']),
+                OrderItem.status.in_(['DRAFT', 'SUBMITTED']))))
+        return customer_display.show_amount(amount)
+
+
 @router.post('/table-sessions/{identity}/customer-display')
 def checkout_display(identity: int, data: CustomerDisplayAmount, user=Depends(current_user)):
     with customer_display.lock:
