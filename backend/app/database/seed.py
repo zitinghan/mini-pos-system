@@ -16,7 +16,8 @@ SNACKS = [('FRIED_WANTAN', '炸云吞', '10粒', 700), ('PORK_BALLS', '炸猪肉
           ('FISH_BALLS', '炸鱼圆', '10粒', 700), ('SPRING_ROLLS', '炸春卷', '3条', 700),
           ('FRIES', '炸薯条', '1盘', 700), ('ANCHOVIES', '炸江鱼仔', '1盘', 700),
             ('BRAISED', '卤味拼盘', '卤肉 + 卤蛋 + 卤豆腐', 1500), ('WANTAN_SOUP', '云吞汤', '10粒', 800)]
-BEERS = [('CARLSBERG', 'Carlsberg', 2200, 6000), ('TIGER', 'Tiger', 2100, 5700), ('GUINNESS', 'Guinness Stout', 2400, 6600)]
+BEERS = [('CARLSBERG', 'Carlsberg', 2200, 6000), ('TIGER', 'Tiger', 2100, 5700), ('GUINNESS', 'Guinness Stout', 2400, 6600),
+         ('HEINEKEN', 'Heineken', 2500, 6900)]
 EXTRAS = ['不要青葱', '不要菜', '换成鱼圆', '加咖喱汁']
 CUSTOM_ITEM_SKU = 'CUSTOM_ORDER_ITEM'
 
@@ -78,8 +79,12 @@ def seed():
         install('CURRY_RICE', '海南咖喱饭', 'MAINS', 800, [choices('份量', [('普通', 0), ('大份', 200)]), extras], aliases=('咖喱卤肉饭',), printer_group='RICE')
         for sku, name in [('BRAISED_PORK_RICE', '卤肉饭'), ('PLAIN_CURRY_RICE', '咖喱饭')]:
             install(sku, name, 'MAINS', 800, [choices('份量', [('普通', 0), ('大份', 200)]), extras], printer_group='RICE')
-        for priority, (sku, name) in enumerate([('BRAISED_PORK_SIDE', '卤肉'), ('CURRY_CHICKEN_SIDE', '咖喱鸡')]):
-            install(sku, name, 'SNACKS', 800, [], printer_group='RICE', display_order=-20 + priority)
+        for priority, (sku, old_name) in enumerate([('BRAISED_PORK_SIDE', '卤肉'), ('CURRY_CHICKEN_SIDE', '咖喱鸡')]):
+            name = old_name + '小吃'
+            install(sku, name, 'SNACKS', 800, [], aliases=(old_name,), printer_group='RICE', display_order=-20 + priority)
+            item = db.scalar(select(MenuItem).where(MenuItem.sku == sku))
+            if item.name == old_name:
+                item.name = name
         for sku, name, portion, price in SNACKS:
             install(sku, name, 'SNACKS', price, [], description=portion)
         for sku, name, hot, iced in DRINKS:
@@ -121,6 +126,10 @@ def seed():
                             db.add(ModifierOption(group_id=group.id, name=option_name, price=0, is_default=False,
                                 display_order=max((option.display_order for option in options), default=-1) + 1))
             if item.sku == 'MEE_HOON_KUEH':
+                soup_ids = list(db.scalars(select(ModifierOption.id).join(ModifierGroup, ModifierGroup.id == ModifierOption.group_id)
+                    .join(MenuItemModifierGroup, MenuItemModifierGroup.group_id == ModifierGroup.id)
+                    .where(MenuItemModifierGroup.item_id == item.id, ModifierGroup.name == '做法', ModifierOption.name == '汤')))
+                ensure_optional_choices(item, '辣度', 5, [('不辣', False), ('辣', False), ('少辣', False)], incompatible_with=soup_ids)
                 ensure_optional_choices(item, '份量', 10, [('普通', True), ('大份', False)], prices={'大份': 200})
                 dine_ids = list(db.scalars(select(ModifierOption.id).join(ModifierGroup, ModifierGroup.id == ModifierOption.group_id)
                     .join(MenuItemModifierGroup, MenuItemModifierGroup.group_id == ModifierGroup.id)

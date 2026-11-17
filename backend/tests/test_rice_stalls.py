@@ -25,7 +25,7 @@ def test_rice_prices_portions_and_route(client, headers, sku, portion, price):
 def test_new_sides_are_first_and_reseeding_preserves_edits(client, headers):
     foods = client.get('/api/menu', headers=headers).json()
     sides = [food for food in foods if food['category_code'] == 'SNACKS']
-    assert [food['name'] for food in sides[:2]] == ['卤肉', '咖喱鸡']
+    assert [food['name'] for food in sides[:2]] == ['卤肉小吃', '咖喱鸡小吃']
     batch = draft(client, headers, open_session(client, headers))
     for food in sides[:2]:
         assert food['base_price'] == 800 and all(group['minimum'] == 0 for group in food['groups'])
@@ -34,7 +34,7 @@ def test_new_sides_are_first_and_reseeding_preserves_edits(client, headers):
     client.patch(f"/api/menu/items/{sides[0]['id']}", headers=headers, json={'price': 850})
     seed(); seed()
     again = catalog(client, headers)
-    assert len(again) == 34 and again['BRAISED_PORK_SIDE']['base_price'] == 850
+    assert len(again) == 35 and again['BRAISED_PORK_SIDE']['base_price'] == 850
     assert again['BRAISED_PORK_SIDE']['id'] == sides[0]['id']
 
 
