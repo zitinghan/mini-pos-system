@@ -22,7 +22,6 @@ export default function Checkout() {
     queryFn: () => api<Bill>(`/table-sessions/${id}/bill`),
     refetchInterval: 4000,
   });
-  const sen = parseSen(received);
   const total = bill.data?.total ?? 0;
   const restoredOffer = bill.data?.recovery_offer;
   const suggestedTotal = restoredOffer?.original_total === total ? restoredOffer.total : total;
@@ -32,6 +31,7 @@ export default function Checkout() {
   const validOffer = finalTotal !== null && finalTotal <= total;
   const prepaid = bill.data?.prepaid_total ?? 0;
   const remaining = Math.max(0, (finalTotal ?? total) - prepaid);
+  const sen = received.trim() === '' ? remaining : parseSen(received.trim());
   const fullyPaid = prepaid > 0 && remaining === 0;
   const overpaid = validOffer && prepaid > finalTotal!;
   const hasDrafts = bill.data?.has_drafts ?? false;
@@ -42,7 +42,7 @@ export default function Checkout() {
     mutationFn: () => {
       const payload = {
         ...(fullyPaid ? {} : { method }),
-        received: fullyPaid ? 0 : method === 'CASH' ? (sen ?? (remaining === 0 ? 0 : null)) : remaining,
+        received: fullyPaid ? 0 : method === 'CASH' ? sen : remaining,
         expected_total: total,
         expected_prepaid_total: prepaid,
         expected_prepaid_token: bill.data?.prepaid_token,
@@ -84,7 +84,7 @@ export default function Checkout() {
   if (bill.isPending) return <><Loading /><ErrorBox error={bill.error} /></>;
   const blocked = bill.isError || pay.isPending || !bill.data?.item_count || bill.data?.status !== 'PAYMENT_PENDING'
     || (bill.data?.has_drafts && !discard) || !validOffer
-    || (!fullyPaid && method === 'CASH' && ((remaining > 0 && sen === null) || (sen !== null && sen < remaining)));
+    || (!fullyPaid && method === 'CASH' && (sen === null || sen < remaining));
 
   return (
     <>
@@ -128,9 +128,10 @@ export default function Checkout() {
         {method === 'CASH' ? <>
           <label>
             收到现金 (RM)
-            <input inputMode="decimal" value={received} placeholder="50.00"
+            <input inputMode="decimal" value={received} placeholder={(remaining / 100).toFixed(2)}
               onChange={(event) => setReceived(event.target.value)} />
           </label>
+          <small>留空按剩余应收 {money(remaining)} 收款；需要找零时请输入实际收到的现金。</small>
           <div className="row spread">
             <strong>应找零</strong>
             <strong>{validOffer && sen !== null && sen >= remaining ? money(sen - remaining) : '金额不足或格式有误'}</strong>
