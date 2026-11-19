@@ -146,7 +146,9 @@ export default function Checkout() {
         )}
         <label className="check"><input type="checkbox" checked={printReceipt} disabled={pay.isPending}
           onChange={(event) => setPrintReceipt(event.target.checked)} />打印收据（默认不打印）</label>
-        <button type="button" className="primary" disabled={!!blocked} onClick={() => pay.mutate()}>
+        <button type="button" className="primary checkout-pay" disabled={!!blocked}
+          aria-busy={pay.isPending} onClick={() => pay.mutate()}>
+          {pay.isPending && <span className="checkout-pay-spinner" aria-hidden="true" />}
           {pay.isPending ? '正在收款…' : fullyPaid ? '确认已付款并清台' : '确认收款并清台'}
         </button>
         <button onClick={() => resume.mutate()} disabled={resume.isPending || pay.isPending}>返回继续加单</button>

@@ -12,6 +12,29 @@
 .table-card .attention-acknowledged{font-size:.65rem;color:#7f342d}
 .table-card.needs-attention{animation:table-attention 2s ease-in-out infinite}
 @keyframes table-attention{0%,100%{border-color:#b42318;box-shadow:0 0 0 1px #b4231833}50%{border-color:#f39589;box-shadow:0 0 0 4px #b4231844}}
+.checkout-pay:disabled[aria-busy="true"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  opacity: 1;
+}
+
+.checkout-pay-spinner {
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .checkout-pay-spinner { animation: checkout-pay-spin .75s linear infinite; }
+}
+
+@keyframes checkout-pay-spin {
+  to { transform: rotate(360deg); }
+}
 @media(prefers-reduced-motion:reduce){.table-card.needs-attention{animation:none;box-shadow:0 0 0 3px #b4231844}}
 textarea{font:inherit;touch-action:manipulation;width:100%;min-height:72px;padding:12px;border:1px solid #cfc4b7;border-radius:10px;background:white;color:#292625;resize:vertical}
 .order-notes{white-space:pre-wrap;overflow-wrap:anywhere}

@@ -4,18 +4,36 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Checkout from './Checkout';
 
 const state = vi.hoisted(() => ({ total: 2900, prepaid: 0, hasDrafts: false, mutate: vi.fn(), mutations: [] as Array<() => unknown>, api: vi.fn() }));
+const payment = vi.hoisted(() => ({ pending: false }));
 vi.mock('../services/api', () => ({ api: state.api, requestKey: (key: string) => key }));
 vi.mock('@tanstack/react-query', () => ({
   useQuery: () => ({ data: { total: state.total, prepaid_total: state.prepaid, item_count: 1, items: [], status: 'PAYMENT_PENDING', table: 'T05', has_drafts: state.hasDrafts }, isPending: false, isError: false }),
   useMutation: (options: { mutationFn: () => unknown }) => {
     state.mutations.push(options.mutationFn);
-    return { mutate: state.mutate, isPending: false };
+    return { mutate: state.mutate, isPending: payment.pending };
   },
 }));
 function View() { return <MemoryRouter><Checkout /></MemoryRouter>; }
-beforeEach(() => { state.total = 2900; state.prepaid = 0; state.hasDrafts = false; state.mutate.mockReset(); state.mutations = []; state.api.mockReset(); });
+beforeEach(() => { state.total = 2900; state.prepaid = 0; state.hasDrafts = false; state.mutate.mockReset(); state.mutations = []; state.api.mockReset(); payment.pending = false; });
 
 describe('single-step QR checkout', () => {
+  it('shows a spinner and prevents another submission while payment is processing', () => {
+    const view = render(<View />);
+    fireEvent.click(screen.getByRole('button', { name: '确认收款并清台' }));
+    payment.pending = true;
+    view.rerender(<View />);
+    const button = screen.getByRole('button', { name: '正在收款…' });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-busy', 'true');
+    expect(button.querySelector('.checkout-pay-spinner')).toBeVisible();
+    fireEvent.click(button);
+    expect(state.mutate).toHaveBeenCalledOnce();
+
+    payment.pending = false;
+    view.rerender(<View />);
+    expect(screen.getByRole('button', { name: '确认收款并清台' })).toBeEnabled();
+    expect(view.container.querySelector('.checkout-pay-spinner')).toBeNull();
+  });
   it('shows paid and remaining amounts and only validates cash for the balance', () => {
     state.prepaid = 2000;
     render(<View />);
