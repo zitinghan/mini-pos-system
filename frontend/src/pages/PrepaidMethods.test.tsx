@@ -17,6 +17,7 @@ async function setup(paid=false,method:string|null=null){
     }
     if(path.endsWith('/orders'))return Promise.resolve([batch]);
     if(path.endsWith('/bill'))return Promise.resolve({session_id:1,table:'T01',status:'OCCUPIED',items:[],total:800,item_count:1,has_drafts:false});
+    if(path==='/table-sessions/1/customer-display/current'&&http==='POST')return Promise.resolve({status:'sent'});
     if(path==='/menu')return Promise.resolve([]);
     throw new Error(path);
   });
