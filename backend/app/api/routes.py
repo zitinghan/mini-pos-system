@@ -10,7 +10,8 @@ from app.database.db import transaction
 from app.models.entities import (User, AuthSession, LoginAttempt, RestaurantTable, TableSession, MenuItem, ModifierOption,
     OrderBatch, OrderItem, OrderItemModifier, MenuItemModifierGroup, ModifierGroup, MenuPromotion, Payment, PaymentReversal, PrintJob, PrinterConfiguration, AuditLog, now)
 from app.schemas.requests import Setup, Credentials, NewUser, NewBatch, NewItem, EditItem, SubmitBatch, CancelItem, CancelTable, TableNotes, BatchDetails, PriceUpdate, Pay, PrinterSettings, OptionConfiguration, AvailabilityUpdate, PromotionUpdate
-from app.services import orders
+from app.services import menu_management, orders
+from app.schemas.requests import MenuItemCreate, MenuVisibility
 from app.services import promotions
 from app.services import receipts
 from app.services import order_edits
@@ -183,6 +184,33 @@ def acknowledge_table_wait(identity: int, user=Depends(current_user)):
 def menu(user=Depends(current_user)):
     with transaction() as db:
         return orders.menu(db)
+
+
+@router.get('/menu/manage')
+def manage_menu(user=Depends(admin)):
+    with transaction() as db:
+        return orders.menu(db, include_hidden=True)
+
+
+@router.post('/menu/items', status_code=201)
+def create_menu_item(data: MenuItemCreate, user=Depends(admin)):
+    with transaction() as db:
+        item = menu_management.add_item(db, data)
+        db.add(AuditLog(user_id=user['id'], action='MENU_ITEM_CREATE', details={
+            'item_id': item.id, **data.model_dump()}))
+        return {'id': item.id}
+
+
+@router.patch('/menu/items/{item_id}/visibility')
+def update_menu_visibility(item_id: int, data: MenuVisibility, user=Depends(admin)):
+    with transaction() as db:
+        item = orders.require(db, MenuItem, item_id)
+        if item.sku == orders.CUSTOM_ITEM_SKU:
+            raise HTTPException(404, 'Menu item not found')
+        db.add(AuditLog(user_id=user['id'], action='MENU_VISIBILITY', details={
+            'item_id': item.id, 'old_active': item.active, 'active': data.active}))
+        item.active = data.active
+        return {'id': item.id, 'active': item.active}
 
 
 @router.patch('/menu/items/{item_id}/availability')

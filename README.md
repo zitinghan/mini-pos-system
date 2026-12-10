@@ -152,6 +152,12 @@ Docker Compose reads `.env` from the checkout root. Native development processes
 | `CORS_ORIGINS` | See `.env.example` | Exact allowed cross-origin browser origins |
 | `SESSION_HOURS` | `12` | Authentication session lifetime |
 
+### Owner menu management
+
+Sign in with an administrator account and open **设置 → 菜单管理**. Use **添加菜单商品** to add an item with a category, price in RM, and optional portion description. The item uses the category's printer station by default. For beer, enter the number of bottles per serving.
+
+Expand an item to edit its price or choose **隐藏商品** to remove it from the ordering menu. Hidden items remain in this screen. Choose **恢复上架** to show one again. Use **售罄管理** for temporary stock outages. Submitted orders retain their recorded prices.
+
 Additional backend environment variables are `DATABASE_URL`, `PRINT_OUTPUT_DIR`, and `FONT_PATH`. Compose sets the database to `/data/pos.db` and ticket output to `/data/tickets`. The image includes the Noto CJK font. Custom backend paths require corresponding Compose environment/volume changes.
 
 Use the same Compose project and persistent volume when updating or restoring an installation. Never use `docker compose down -v` on restaurant data.

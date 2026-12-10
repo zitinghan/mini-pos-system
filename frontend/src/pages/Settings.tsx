@@ -4,6 +4,7 @@ import { api } from '../services/api';
 import type { MenuItem, Printer, User, Option, Promotion, CategoryCode } from '../services/types';
 import { money, parseSen } from '../utils/format';
 import { ErrorBox, Loading } from '../components/Common';
+import { AddMenuItem, menuCategories } from './AddMenuItem';
 
 function PriceEditor({ id, price, name, option = false }: { id: number; price: number; name: string; option?: boolean }) {
   const [value, setValue] = useState((price / 100).toFixed(2));
@@ -43,6 +44,11 @@ export default function Settings() {
   const [role, setRole] = useState<'STAFF' | 'ADMIN'>('STAFF');
   const [stockCategory, setStockCategory] = useState<CategoryCode>('MAINS');
   const menu = useQuery({ queryKey: ['menu'], queryFn: () => api<MenuItem[]>('/menu'), refetchInterval: 4000 });
+  const managedMenu = useQuery({ queryKey: ['menu', 'admin'], queryFn: () => api<MenuItem[]>('/menu/manage') });
+  const visibility = useMutation({
+    mutationFn: (item: MenuItem) => api(`/menu/items/${item.id}/visibility`, 'PATCH', { active: item.active === false }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['menu'] }),
+  });
   const promotions = useQuery({ queryKey: ['menu-promotions'], queryFn: () => api<Promotion[]>('/menu/promotions'), refetchInterval: 15000 });
   const printer = useQuery({ queryKey: ['printer-config'], queryFn: () => api<Printer>('/printers/config') });
   const windowsPrinters = useQuery({ queryKey: ['windows-printers'], queryFn: () => api<{printers:string[]}>('/printers/windows') });
@@ -61,7 +67,7 @@ export default function Settings() {
     <h1>管理设置</h1><ErrorBox error={menu.error || printer.error || users.error || verify.error || availability.error || promotions.error} />
     <section className="card stack"><h2>售罄管理</h2><small>售罄会同步到其他员工手机，暂时禁止新增及提交该项目；已下单账单保留。</small>
       <div className="category-tabs" role="group" aria-label="供应分类">
-        {([['MAINS', '主食'], ['SNACKS', '小吃'], ['DRINKS', '饮料'], ['BEER', '啤酒']] as const).map(([code, name]) =>
+        {menuCategories.map(([code, name]) =>
           <button key={code} aria-pressed={stockCategory === code} onClick={() => setStockCategory(code)}>{name}</button>)}
       </div>
       {menu.data?.filter((item) => (item.category_code ?? 'MAINS') === stockCategory).map((item) => <div className="line stock-row" key={item.id}>
@@ -75,8 +81,15 @@ export default function Settings() {
       <p>{promotion.skus.map((sku) => menu.data?.find((item) => item.sku === sku)?.name ?? sku).join('、')} · 热 / 冷同价</p>
       <small>常规价格保持不变，活动结束后自动恢复。白咖啡和三色茶不参与本次优惠。</small>
     </section>)}
-    <section className="card stack"><h2>菜单价格 (RM)</h2><small>仅影响新下单，历史账单保留原价。热 / 冰及啤酒包装均为独立定价。</small>
-      {menu.data?.map((item) => <details key={item.id}><summary>{item.name} · {item.description || money(item.regular_base_price ?? item.base_price)}</summary>
+    <section className="card stack"><h2>菜单管理</h2>
+      <AddMenuItem />
+      <ErrorBox error={managedMenu.error || visibility.error} />
+      <h3>菜单价格 (RM)</h3><small>仅影响新下单，历史账单保留原价。热 / 冰及啤酒包装均为独立定价。</small>
+      {managedMenu.data?.map((item) => <details key={item.id}>
+        <summary>{item.name} · {item.description || money(item.regular_base_price ?? item.base_price)}{item.active === false && ' · 已隐藏'}</summary>
+        <button type="button" disabled={visibility.isPending} onClick={() => visibility.mutate(item)}>
+          {item.active === false ? '恢复上架' : '隐藏商品'}
+        </button>
         {item.promotion && <p className="promotion">当前优惠 {money(item.promotion.unit_price)}，以下编辑的是到期后使用的常规价格。</p>}
         {item.verification_required && <div className="warning"><p>{item.verification_note}</p><button disabled={verify.isPending} onClick={() => verify.mutate(item.id)}>已核实供应方式及价格</button></div>}
         {item.complimentary ? <p>白开水免费 · RM 0.00</p> : <>

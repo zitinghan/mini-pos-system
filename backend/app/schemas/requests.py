@@ -63,6 +63,29 @@ class EditItem(NewItem):
 class PriceUpdate(StrictModel):
     price: int = Field(ge=0, le=1000000)
 
+
+class MenuItemCreate(StrictModel):
+    name: str = Field(min_length=1, max_length=120)
+    description: str = Field(default='', max_length=240)
+    category_code: Literal['MAINS', 'SNACKS', 'DRINKS', 'BEER']
+    price: int = Field(gt=0, le=1000000)
+    printer_group: Literal['KITCHEN', 'RICE', 'BEVERAGE'] | None = None
+    bottles_per_unit: int = Field(default=0, ge=0, le=99)
+
+    @model_validator(mode='after')
+    def validate_item(self):
+        self.name, self.description = self.name.strip(), self.description.strip()
+        if not self.name or any(ord(char) < 32 or ord(char) == 127 for char in self.name + self.description):
+            raise ValueError('请输入有效的商品名称和说明')
+        if (self.category_code == 'BEER') != (self.bottles_per_unit > 0):
+            raise ValueError('啤酒请填写每份瓶数')
+        return self
+
+
+class MenuVisibility(StrictModel):
+    active: bool
+
+
 class CustomItem(StrictModel):
     name: str = Field(min_length=1, max_length=120)
     unit_price: int = Field(ge=0, le=1000000)

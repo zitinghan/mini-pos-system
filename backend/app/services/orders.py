@@ -26,11 +26,13 @@ def active_session(db, identity):
     return session
 
 
-def menu(db):
+def menu(db, *, include_hidden=False):
     result = []
     campaigns = promotions.active_promotions(db)
-    for item in db.scalars(select(MenuItem).join(MenuCategory, MenuItem.category_id == MenuCategory.id)
-            .where(MenuItem.active == True).order_by(MenuCategory.display_order, MenuItem.display_order, MenuItem.id)):
+    statement = select(MenuItem).join(MenuCategory, MenuItem.category_id == MenuCategory.id)
+    if not include_hidden:
+        statement = statement.where(MenuItem.active.is_(True))
+    for item in db.scalars(statement.order_by(MenuCategory.display_order, MenuItem.display_order, MenuItem.id)):
         if item.sku == CUSTOM_ITEM_SKU:
             continue
         promotion = promotions.for_sku(campaigns, item.sku)
@@ -38,7 +40,7 @@ def menu(db):
         groups = list(db.scalars(select(ModifierGroup).join(MenuItemModifierGroup, MenuItemModifierGroup.group_id == ModifierGroup.id).where(MenuItemModifierGroup.item_id == item.id).order_by(ModifierGroup.display_order)))
         result.append({'id': item.id, 'name': item.name, 'category_id': item.category_id,
             'base_price': promotion.unit_price if promotion else item.base_price, 'regular_base_price': item.base_price,
-            'sold_out': item.sold_out, 'promotion': promotions.data(promotion) if promotion else None,
+            'active': item.active, 'sold_out': item.sold_out, 'promotion': promotions.data(promotion) if promotion else None,
             'sku': item.sku, 'category_code': category.code or 'MAINS', 'category_name': category.name,
             'printer_group': item.printer_group or category.printer_group, 'display_order': item.display_order, 'description': item.description,
             'complimentary': item.complimentary, 'verification_required': item.verification_required,
