@@ -31,7 +31,7 @@ def test_staff_custom_items_keep_manual_prices_and_share_existing_stall_workflow
     assert item['is_custom'] and item['line_total'] == 1750 and item['description'] == '打包'
     assert client.post(endpoint, headers=request, json=body).json() == item
     assert client.post(endpoint, headers=request, json={**body, 'unit_price': 900}).status_code == 409
-    assert len(catalog(client, staff)) == 35 and CUSTOM_ITEM_SKU not in catalog(client, staff)
+    assert len(catalog(client, staff)) == 37 and CUSTOM_ITEM_SKU not in catalog(client, staff)
     assert add(client, staff, batch, catalog(client, staff)['WANTAN_MEE']).status_code == 201
     response = submit(client, staff, batch)
     assert response.json()['total'] == 2550

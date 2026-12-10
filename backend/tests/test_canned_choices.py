@@ -10,6 +10,25 @@ from test_v11 import catalog, selections
 from test_workflows import open_session, draft, add, submit, key
 
 
+def test_canned_ice_defaults_to_no_ice_and_adds_thirty_sen_per_can(client, headers):
+    seed()
+    food = catalog(client, headers)['CANNED']
+    ice = next(group for group in food['groups'] if group['name'] == '冰量')
+    assert [(option['name'], option['is_default']) for option in ice['options']] == [
+        ('去冰 No Ice', True), ('加冰 With Ice', False),
+    ]
+    batch = draft(client, headers, open_session(client, headers))
+    for choice, unit_price in [('去冰 No Ice', 300), ('加冰 With Ice', 330)]:
+        result = add(client, headers, batch, food, selections(food, 'Coke', choice), 2)
+        assert result.status_code == 201, result.text
+        assert result.json()['unit_price'] == unit_price
+        assert result.json()['line_total'] == 2 * unit_price
+    ice_ids = {option['id'] for option in ice['options']}
+    both = [option_id for option_id in selections(food, 'Coke') if option_id not in ice_ids]
+    both.extend(sorted(ice_ids))
+    assert add(client, headers, batch, food, both).status_code == 422
+
+
 def test_all_seven_canned_choices_preserve_prices_and_print_selected_brand(client, headers):
     food = catalog(client, headers)['CANNED']
     assert food['base_price'] == 300 and not food['verification_required']

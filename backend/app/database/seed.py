@@ -15,11 +15,29 @@ DRINKS = [('KOPI_O', 'Kopi O', 230, 260), ('KOPI', 'Kopi', 250, 280), ('KOPI_C',
 SNACKS = [('FRIED_WANTAN', '炸云吞', '10粒', 700), ('PORK_BALLS', '炸猪肉圆', '10粒', 700),
           ('FISH_BALLS', '炸鱼圆', '10粒', 700), ('SPRING_ROLLS', '炸春卷', '3条', 700),
           ('FRIES', '炸薯条', '1盘', 700), ('ANCHOVIES', '炸江鱼仔', '1盘', 700),
-            ('BRAISED', '卤味拼盘', '卤肉 + 卤蛋 + 卤豆腐', 1500), ('WANTAN_SOUP', '云吞汤', '10粒', 800)]
+          ('BRAISED', '卤味拼盘', '卤肉 + 卤蛋 + 卤豆腐', 1500), ('WANTAN_SOUP', '云吞干', '10粒', 800),
+          ('SALTED_EGG_NUGGETS', '咸蛋鸡块', '5 pcs', 900)]
 BEERS = [('CARLSBERG', 'Carlsberg', 2200, 6000), ('TIGER', 'Tiger', 2100, 5700), ('GUINNESS', 'Guinness Stout', 2400, 6600),
-         ('HEINEKEN', 'Heineken', 2500, 6900)]
+         ('HEINEKEN', 'Heineken', 2500, 6900), ('TSINGDAO', 'Tsingdao', 1800, 5000)]
 EXTRAS = ['不要青葱', '不要菜', '换成鱼圆', '加咖喱汁']
 CUSTOM_ITEM_SKU = 'CUSTOM_ORDER_ITEM'
+
+
+def ensure_warm_water_option(db):
+    temperature = db.execute(
+        select(ModifierGroup.id, MenuItem.base_price)
+        .join(MenuItemModifierGroup, MenuItemModifierGroup.group_id == ModifierGroup.id)
+        .join(MenuItem, MenuItem.id == MenuItemModifierGroup.item_id)
+        .where(MenuItem.sku == 'PLAIN_WATER', ModifierGroup.name == '温度')
+    ).one_or_none()
+    if temperature is None:
+        return
+    group_id, base_price = temperature
+    options = list(db.scalars(select(ModifierOption).where(ModifierOption.group_id == group_id)))
+    if any(option.name == '温' for option in options):
+        return
+    db.add(ModifierOption(group_id=group_id, name='温', unit_price=base_price,
+        display_order=max((option.display_order for option in options), default=-1) + 1))
 
 
 def seed():
@@ -85,12 +103,23 @@ def seed():
             item = db.scalar(select(MenuItem).where(MenuItem.sku == sku))
             if item.name == old_name:
                 item.name = name
+        snack_aliases = {'WANTAN_SOUP': ('云吞汤',), 'SALTED_EGG_NUGGETS': ('Salted Egg Nuggets',)}
         for sku, name, portion, price in SNACKS:
-            install(sku, name, 'SNACKS', price, [], description=portion)
+            aliases = snack_aliases.get(sku, ())
+            install(sku, name, 'SNACKS', price, [], aliases=aliases, description=portion)
+            if aliases:
+                item = db.scalar(select(MenuItem).where(MenuItem.sku == sku))
+                if item.name in aliases:
+                    item.name = name
         for sku, name, hot, iced in DRINKS:
             groups = [] if sku == 'CANNED' else [('温度', 1, 1, [('热 HOT', 0, hot, 0), ('冰 ICED', 0, iced, 0)])]
             install(sku, name, 'DRINKS', hot, groups, verify=sku == 'MINERAL_WATER')
+        isoya_price = 480
+        isoya_flavors = ['沙梨果汁', '红枣雪耳', '洋参菊花', '爱玉冰']
+        install('ISOYA_DRINK', 'iSoya drink', 'DRINKS', isoya_price,
+                [('口味', 1, 1, [(flavor, 0, isoya_price, 0) for flavor in isoya_flavors])])
         install('PLAIN_WATER', '白开水', 'DRINKS', 0, [('温度', 1, 1, [('冷', 0, 0, 0), ('热', 0, 0, 0)])], complimentary=True)
+        ensure_warm_water_option(db)
         for sku, name, single, triple in BEERS:
             install(sku, name, 'BEER', single, [('包装', 1, 1, [('单瓶', 0, single, 1), ('3瓶', 0, triple, 3)])])
         if db.get(PrinterConfiguration, 1) is None:
@@ -138,6 +167,8 @@ def seed():
             if item.sku == 'CANNED':
                 ensure_optional_choices(item, '品牌 / 口味', 20, [(name, False) for name in
                     ['Sprite', 'Coke', 'Fanta', '100 PLUS', '菊花茶', '7UP', 'Passion Fruit']])
+                ensure_optional_choices(item, '冰量', 95, [('去冰 No Ice', True), ('加冰 With Ice', False)],
+                    prices={'加冰 With Ice': 30})
             if item.sku in prepared_drinks:
                 ensure_optional_choices(item, '甜度', 80, [('Kosong（不加糖）', False), ('Siu Dai（少甜）', False)])
                 ensure_optional_choices(item, '浓度', 90, [('Kao（加浓）', False)])

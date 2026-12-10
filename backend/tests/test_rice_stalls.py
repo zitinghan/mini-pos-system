@@ -31,11 +31,14 @@ def test_new_sides_are_first_and_reseeding_preserves_edits(client, headers):
         assert food['base_price'] == 800 and all(group['minimum'] == 0 for group in food['groups'])
         result = add(client, headers, batch, food, quantity=3).json()
         assert result['line_total'] == 2400 and result['printer_group'] == 'RICE'
-    client.patch(f"/api/menu/items/{sides[0]['id']}", headers=headers, json={'price': 850})
-    seed(); seed()
-    again = catalog(client, headers)
-    assert len(again) == 35 and again['BRAISED_PORK_SIDE']['base_price'] == 850
-    assert again['BRAISED_PORK_SIDE']['id'] == sides[0]['id']
+    edited = client.patch(f"/api/menu/items/{sides[0]['id']}", headers=headers, json={'price': 850})
+    assert edited.status_code == 200
+    seed()
+    seed()
+    again = client.get('/api/menu', headers=headers).json()
+    assert [(food['sku'], food['id']) for food in again] == [(food['sku'], food['id']) for food in foods]
+    updated_side = next(food for food in again if food['sku'] == 'BRAISED_PORK_SIDE')
+    assert updated_side['base_price'] == 850
 
 
 @pytest.mark.parametrize('separate', [False, True])

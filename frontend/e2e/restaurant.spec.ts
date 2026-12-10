@@ -448,7 +448,7 @@ test('wantan soup snack, bottom table remarks and cashier-entered offer', async 
   await expect(page.getByLabel('整桌备注（所有轮次）')).toBeAttached();
   expect(await page.locator('.table-notes').evaluate((section) => section.parentElement?.lastElementChild === section)).toBe(true);
   await page.getByRole('button', { name: /小吃 Snacks/ }).click();
-  await page.getByRole('button', { name: /^云吞汤 RM/ }).click();
+  await page.getByRole('button', { name: /^云吞干 RM/ }).click();
   await expect(page.getByText('10粒', { exact: true }).last()).toBeVisible();
   await page.getByRole('button', { name: '增加数量' }).click();
   await page.getByRole('button', { name: '加入草稿 · RM 16.00' }).click();
@@ -469,7 +469,7 @@ test('wantan soup snack, bottom table remarks and cashier-entered offer', async 
   await page.screenshot({ path: info.outputPath('cashier-offer.png'), fullPage: true });
   await page.getByRole('button', { name: '确认收款并清台' }).click();
   const receipt = page.getByRole('article', { name: '客户收据' });
-  await expect(receipt).toContainText('2 × 云吞汤');
+  await expect(receipt).toContainText('2 × 云吞干');
   await expect(receipt).toContainText('10粒');
   await expect(receipt).toContainText('RM 19.00');
   await expect(receipt).toContainText('RM 18.50');

@@ -92,7 +92,7 @@ def test_drink_price_edit_does_not_assume_thirty_sen_difference(client, headers)
     assert result.json()['line_total'] == 1350
 
 
-@pytest.mark.parametrize('temperature', ['冷', '热'])
+@pytest.mark.parametrize('temperature', ['冷', '热', '温'])
 def test_free_water_independent_order_and_zero_payment(client, headers, temperature):
     foods = catalog(client, headers)
     assert foods['PLAIN_WATER']['id'] != foods['MINERAL_WATER']['id']
@@ -147,7 +147,7 @@ def test_repeat_seed_preserves_admin_edits_and_verification(client, headers):
     client.post(f"/api/menu/items/{drink['id']}/verify", headers=headers)
     seed()
     again = catalog(client, headers)
-    assert len(again) == 35
+    assert len(again) == 37
     assert again.keys() == foods.keys()
     assert not again['MINERAL_WATER']['verification_required']
     assert again['MINERAL_WATER']['groups'][0]['options'][1]['unit_price'] == 345
