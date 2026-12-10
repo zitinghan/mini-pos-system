@@ -26,7 +26,7 @@ from app.schemas.requests import CustomItem, EditCustomItem
 from app.services import customer_display
 from app.schemas.requests import CustomerDisplayAmount
 from app.printing.jobs import job_data
-from app.printing.stations import STATIONS
+from app.printing.stations import PREP_GROUPS
 
 router = APIRouter(prefix='/api')
 
@@ -646,12 +646,10 @@ def update_printer(data: PrinterSettings, user=Depends(admin)):
 @router.post('/printers/test-print', status_code=201)
 def test_print(user=Depends(admin)):
     with transaction() as db:
-        ticket = {'table': 'TEST', 'time': now(), 'order_type': 'NEW', 'items': [
-            {'name': '打印测试', 'quantity': 1, 'printer_group': 'KITCHEN', 'modifiers': [{'name': '黑酱 / 不辣 / 加面'}]},
-            {'name': '饭档打印测试', 'quantity': 1, 'printer_group': 'RICE', 'modifiers': [{'name': '大份'}]},
-            {'name': 'Kopi O', 'quantity': 1, 'printer_group': 'BEVERAGE', 'modifiers': [{'name': '冰 ICED'}]}]}
-        jobs = [PrintJob(routing_group=station, ticket={**ticket, 'items': [item for item in ticket['items'] if item['printer_group'] == station]})
-                for station, _ in STATIONS]
+        ticket = {'table': 'TEST', 'time': now(), 'order_type': 'NEW'}
+        jobs = [PrintJob(routing_group=group, ticket={**ticket, 'items': [
+            {'name': f'{label}打印测试', 'quantity': 1, 'printer_group': group, 'modifiers': []}]})
+            for group, label in PREP_GROUPS]
         db.add_all(jobs)
         db.flush()
         db.add(AuditLog(user_id=user['id'], action='TEST_PRINT', details={'job_ids': [job.id for job in jobs]}))

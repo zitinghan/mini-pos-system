@@ -55,7 +55,7 @@ def test_cancelled_table_restores_only_preclosure_items_drafts_and_original_stal
         jobs=list(db.scalars(select(PrintJob).order_by(PrintJob.id)))
         assert [job.ticket for job in jobs[:len(old_jobs)]]==old_jobs
         recovery=[job for job in jobs if job.ticket.get('order_type')=='RESTORE']
-        assert {job.routing_group for job in recovery}=={'KITCHEN','RICE'}
+        assert {job.routing_group for job in recovery}=={'WANTAN_MEE','RICE'}
         assert sum(len(job.ticket['items']) for job in recovery)==2
         assert all('已制作请勿重复出餐' in '\n'.join(line for line,_ in ticket_lines(job.ticket)) for job in recovery)
         assert db.scalar(select(func.count()).select_from(Payment))==0

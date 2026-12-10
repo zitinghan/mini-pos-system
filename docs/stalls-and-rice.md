@@ -1,5 +1,7 @@
 # Rice menu and three-stall printing
 
+For current ticket groups and printer settings, see [kitchen printing](printing.md).
+
 The menu contains 33 active products after this update. 海南咖喱饭、卤肉饭 and 咖喱饭 are mains, each RM8 regular / RM10 large. Large portions use an explicit RM2 surcharge. 卤肉 and 咖喱鸡 are independent RM8 sides with quantity and notes, no mandatory modifiers; they appear first in 小吃. Existing stock controls, backend totals and historical price snapshots apply to the new items.
 
 | Preparation ticket | Items |

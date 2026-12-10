@@ -1,5 +1,6 @@
 from typing import Literal
 from pydantic import BaseModel, Field, ConfigDict, model_validator
+from app.printing.stations import PrinterGroup
 
 class StrictModel(BaseModel):
     model_config = ConfigDict(extra='forbid', strict=True)
@@ -69,7 +70,7 @@ class MenuItemCreate(StrictModel):
     description: str = Field(default='', max_length=240)
     category_code: Literal['MAINS', 'SNACKS', 'DRINKS', 'BEER']
     price: int = Field(gt=0, le=1000000)
-    printer_group: Literal['KITCHEN', 'RICE', 'BEVERAGE'] | None = None
+    printer_group: PrinterGroup | None = None
     bottles_per_unit: int = Field(default=0, ge=0, le=99)
 
     @model_validator(mode='after')
@@ -91,7 +92,7 @@ class CustomItem(StrictModel):
     unit_price: int = Field(ge=0, le=1000000)
     quantity: int = Field(ge=1, le=99)
     category_code: Literal['MAINS', 'SNACKS', 'DRINKS', 'BEER']
-    printer_group: Literal['KITCHEN', 'RICE', 'BEVERAGE']
+    printer_group: PrinterGroup
     takeaway: bool = False
     notes: str = Field(default='', max_length=240)
     bottles_per_unit: int = Field(default=0, ge=0, le=99)

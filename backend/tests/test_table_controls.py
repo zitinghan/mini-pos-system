@@ -42,7 +42,7 @@ def test_cancel_item_removes_charge_preserves_snapshots_and_prints_only_affected
     request = key(headers); payload = {'expected_revision': line['revision'], 'reason': '等候太久'}
     result = client.post(endpoint, headers=request, json=payload)
     assert result.status_code == 200 and result.json()['status'] == 'CANCELLED'
-    assert result.json()['print_jobs'][0]['routing_group'] == 'KITCHEN'
+    assert result.json()['print_jobs'][0]['routing_group'] == 'WANTAN_MEE'
     assert client.post(endpoint, headers=request, json=payload).json() == result.json()
     assert client.post(endpoint, headers=key(headers), json=payload).status_code == 409
     current = client.get(f'/api/table-sessions/{session}/bill', headers=headers).json()

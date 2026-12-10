@@ -66,7 +66,7 @@ def test_all_snacks_and_kitchen_portions(client, headers, sku, name, portion, pr
     assert submit(client, headers, batch).status_code == 200
     with transaction() as db:
         ticket = db.scalar(select(PrintJob)).ticket
-        assert ticket['items'][0]['printer_group'] == 'KITCHEN'
+        assert ticket['items'][0]['printer_group'] == 'SNACKS'
         assert portion in '\n'.join(line for line, _ in ticket_lines(ticket))
 
 
@@ -175,10 +175,10 @@ def test_mixed_4120_bill_rounds_snapshots_and_split_printing(client, headers, mo
         record = db.get(TableSession, session)
         assert record.first_order_at == '2026-11-07T04:00:00+00:00'
         jobs = list(db.scalars(select(PrintJob)))
-        assert len(jobs) == 2
+        assert [job.routing_group for job in jobs] == ['WANTAN_MEE', 'MEE_HOON_KUEH', 'SNACKS', 'BEVERAGE']
         assert all(job.ticket['order_type'] == 'NEW' for job in jobs)
         text = '\n'.join(line for job in jobs for line, _ in ticket_lines(job.ticket))
-        assert '面档' in text and '饮料' in text
+        assert '----- 云吞面 -----' in text and '----- 饮料 -----' in text
         assert text.count('2 x Kopi O') == 1 and '冰 ICED' in text and '冷' in text
     assert run_once()
     monkeypatch.setattr(orders, 'now', lambda: '2026-11-07T04:10:00+00:00')
@@ -211,7 +211,7 @@ def test_separate_stations_have_disjoint_jobs_and_safe_independent_reprint(clien
     foods = catalog(client, headers)
     batch = mixed_batch(client, headers, open_session(client, headers), foods)
     result = submit(client, headers, batch).json()
-    assert len(result['print_jobs']) == 2
+    assert len(result['print_jobs']) == 4
     with transaction() as db:
         jobs = list(db.scalars(select(PrintJob)))
         item_ids = []
@@ -222,8 +222,10 @@ def test_separate_stations_have_disjoint_jobs_and_safe_independent_reprint(clien
     assert run_once()
     first_id = result['print_jobs'][0]['id']
     response = client.post(f'/api/print-jobs/{first_id}/retry', headers=key(headers))
-    assert response.status_code == 201  # Other station still pending must not block this retry.
-    assert run_once() and run_once() and not run_once()
+    assert response.status_code == 201  # Other groups can still be pending during this retry.
+    for _ in result['print_jobs']:
+        assert run_once()
+    assert not run_once()
 
 
 def test_network_station_hosts_and_large_text_commands_without_hardware(client, headers, monkeypatch):
@@ -246,10 +248,11 @@ def test_network_station_hosts_and_large_text_commands_without_hardware(client, 
     foods = catalog(client, headers)
     batch = mixed_batch(client, headers, open_session(client, headers), foods)
     submit(client, headers, batch)
-    assert run_once() and run_once()
-    assert [entry[0][0] for entry in sent] == ['192.168.1.200', '192.168.1.201']
-    assert b'\x1d\x21\x11' in sent[1][1]
-    assert 'Kopi O'.encode() in sent[1][1] and 'Kopi O'.encode() not in sent[0][1]
+    for _ in range(4):
+        assert run_once()
+    assert [entry[0][0] for entry in sent] == ['192.168.1.200'] * 3 + ['192.168.1.201']
+    assert b'\x1d\x21\x11' in sent[-1][1]
+    assert b'Kopi O' in sent[-1][1] and all(b'Kopi O' not in payload for _, payload in sent[:-1])
 
 
 @pytest.mark.parametrize('status,first,paid,expected', [
@@ -281,7 +284,7 @@ def test_daily_duration_average_excludes_unpaid_and_invalid(client, headers):
     assert report['dining_duration'] == {'count': 2, 'average_seconds': 1200, 'minimum_seconds': 600, 'maximum_seconds': 1800}
     assert report['total'] == 2400 and report['methods']['QR'] == 2400
 
-@pytest.mark.parametrize('separate,job_count', [(False, 3), (True, 3)])
+@pytest.mark.parametrize('separate,job_count', [(False, 5), (True, 5)])
 def test_printer_test_routes_to_configured_stations(client, headers, separate, job_count):
     settings = client.get('/api/printers/config', headers=headers).json()
     settings['separate_stations'] = separate

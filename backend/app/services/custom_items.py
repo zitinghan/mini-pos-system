@@ -5,6 +5,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from app.database.seed import CUSTOM_ITEM_SKU
 from app.models.entities import MenuItem, OrderBatch, OrderItem, AuditLog
+from app.printing.stations import prep_group
 from app.schemas.requests import CustomItem
 from app.services import orders, order_edits
 
@@ -22,11 +23,11 @@ def replay(db, key, action, fingerprint):
         return old.details['result']
 
 
-def apply(item, data):
+def apply(item, data, printer_group):
     item.name, item.quantity = data.name, data.quantity
     item.base_price = item.unit_price = data.unit_price
     item.line_total = data.unit_price * data.quantity
-    item.category_code, item.printer_group = data.category_code, data.printer_group
+    item.category_code, item.printer_group = data.category_code, printer_group
     item.notes, item.description = data.notes, '打包' if data.takeaway else ''
     item.bottles_per_unit = data.bottles_per_unit
     item.physical_bottles = data.quantity * data.bottles_per_unit
@@ -55,7 +56,7 @@ def add(db, batch_id, data, key, user):
     if source is None:
         raise HTTPException(503, '请重启服务器以完成自定义餐点设置')
     item = OrderItem(batch_id=batch.id, menu_item_id=source.id, sku=CUSTOM_ITEM_SKU, status='DRAFT')
-    apply(item, data)
+    apply(item, data, prep_group(data.printer_group, data.category_code))
     db.add(item); db.flush()
     result = orders.item_data(db, item)
     db.add(AuditLog(user_id=user['id'], action='ADD_CUSTOM_ITEM', request_key=key,
@@ -82,10 +83,13 @@ def edit(db, batch_id, item_id, data, key, user):
         raise HTTPException(409, 'Item cannot be edited')
     if item.revision != data.expected_revision:
         raise HTTPException(409, 'Item changed; refresh before editing')
-    if batch.status == 'SUBMITTED' and (data.printer_group != item.printer_group or data.category_code != item.category_code):
+    printer_group = data.printer_group
+    if item.status != 'SUBMITTED' or item.printer_group != 'KITCHEN':
+        printer_group = prep_group(printer_group, data.category_code)
+    if batch.status == 'SUBMITTED' and (printer_group != item.printer_group or data.category_code != item.category_code):
         raise HTTPException(422, '已送档口后如需更改分类或档口，请先取消此项再重新加入')
     before = orders.item_data(db, item)
-    apply(item, data)
+    apply(item, data, printer_group)
     after = orders.item_data(db, item)
     changed = before != after
     if changed:

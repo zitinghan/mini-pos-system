@@ -29,7 +29,7 @@ Administrators can use **Settings → 售罄管理** to mark products **SOLD OUT
 
 ## Version 1.1 and validation
 
-The expanded menu has four touch-friendly categories and 33 products: five mains, nine snacks/sides, 15 paid drinks, complimentary plain water, and three beers. Hot/Iced and beer packages have explicit database prices. Per-dish free customizations, dining duration, category sales analytics, and three-stall routing extend the existing workflows. See the [original v1.1 release notes](docs/v1.1.md) and [rice menu and three-stall update](docs/stalls-and-rice.md).
+The expanded menu has four touch-friendly categories and 33 products: five mains, nine snacks/sides, 15 paid drinks, complimentary plain water, and three beers. Hot/Iced and beer packages have explicit database prices. Per-dish free customizations, dining duration and category sales analytics extend the existing workflows. Each order submission queues one kitchen ticket per prep group with items. See [current kitchen printing](docs/printing.md) and the [original v1.1 release notes](docs/v1.1.md).
 
 Validated on Windows on **2026-11-07**:
 

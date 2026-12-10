@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../services/api';
 import type { CategoryCode } from '../services/types';
 import { parseSen } from '../utils/format';
+import { defaultPrepGroup, label, prepGroups } from '../utils/i18n';
 import { ErrorBox } from '../components/Common';
 
 export const menuCategories = [['MAINS', '主食'], ['SNACKS', '小吃'], ['DRINKS', '饮料'], ['BEER', '啤酒']] as const;
@@ -37,8 +38,9 @@ export function AddMenuItem() {
         {menuCategories.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
       </select></label>
       <label>价格 (RM)<input required inputMode="decimal" value={price} onChange={(event) => setPrice(event.target.value)} /></label>
-      <label>制作单档口<select value={station} onChange={(event) => setStation(event.target.value)}>
-        <option value="">按分类设置</option><option value="KITCHEN">面档</option><option value="RICE">饭档</option><option value="BEVERAGE">饮料档</option>
+      <label>备菜组<select value={station} onChange={(event) => setStation(event.target.value)}>
+        <option value="">按分类设置（{label(defaultPrepGroup[category])}）</option>
+        {prepGroups.map((group) => <option key={group} value={group}>{label(group)}</option>)}
       </select></label>
       {category === 'BEER' && <label>每份瓶数<input required type="number" min={1} max={99} value={bottles} onChange={(event) => setBottles(event.target.value)} /></label>}
       <button disabled={create.isPending || !name.trim() || amount == null || amount <= 0 || amount > 1000000}>添加商品</button>

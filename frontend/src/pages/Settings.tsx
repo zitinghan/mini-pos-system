@@ -102,9 +102,10 @@ export default function Settings() {
     <section className="card stack"><h2>面档 / 饭档 / 饮料档打印机</h2>{!form ? <Loading /> : <form className="stack" onSubmit={(event) => { event.preventDefault(); save.mutate(); }}>
       <label>连接模式<select value={form.mode} onChange={(event) => change('mode', event.target.value as Printer['mode'])}><option value="mock">模拟打印机（开发）</option><option value="network">店内网络 ESC/POS</option></select></label>
       <label className="check"><input type="checkbox" checked={!!form.separate_stations} onChange={(event) => change('separate_stations', event.target.checked)} />面档、饭档和饮料档使用独立打印机</label>
-      {!form.separate_stations && <small>同一台打印机分开打印面档单、饭档单、饮料单；没有点单的档口不出单，每项只打印一次。</small>}
+      {!form.separate_stations && <small>每个有餐点的备菜组各打印一张。云吞面、面粉糕、小吃、饭类和饮料票都使用主打印机。</small>}
       {form.mode === 'mock' && <label>模拟结果<select value={form.simulation} onChange={(event) => change('simulation', event.target.value as Printer['simulation'])}><option value="success">成功发送</option><option value="connection_failure">连接失败（未发送）</option><option value="timeout">发送超时（结果不确定）</option><option value="uncertain">送达不确定</option></select></label>}
       {form.mode === 'network' && (form.separate_stations ? <>
+        <small>云吞面、面粉糕和小吃使用面档打印机。</small>
         <label>面档打印机 IP<input value={form.kitchen_host ?? ''} placeholder="192.168.1.200" onChange={(event) => change('kitchen_host', event.target.value)} /></label>
         <label>面档 TCP 端口<input type="number" value={form.kitchen_port ?? 9100} onChange={(event) => change('kitchen_port', Number(event.target.value))} /></label>
         <label>饭档打印机 IP<input value={form.rice_host ?? ''} placeholder="留空使用面档打印机" onChange={(event) => change('rice_host', event.target.value)} /></label>

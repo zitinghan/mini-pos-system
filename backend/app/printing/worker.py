@@ -10,7 +10,7 @@ from app.core.config import OUTPUT_DIR
 from app.database.db import transaction
 from app.models.entities import PrintJob, PrinterConfiguration, now
 from app.printing.tickets import render, ticket_lines
-from app.printing.stations import STATIONS
+from app.printing.stations import PRINTER_DESTINATIONS
 
 logger = logging.getLogger('keke.printing')
 CONNECT_RETRY_DELAYS = (3, 10)
@@ -52,8 +52,8 @@ def run_once():
                 cutter=config.get('receipt_cutter', False), simulation=config.get('receipt_simulation', 'success'),
                 printer_name=config.get('receipt_printer_name', ''), print_mode='raster', profile='default',
                 raster_command='bitImageRaster')
-        elif job.routing_group in dict(STATIONS) and config.get('separate_stations', False):
-            station = job.routing_group.lower()
+        elif job.routing_group in PRINTER_DESTINATIONS and config.get('separate_stations', False):
+            station = PRINTER_DESTINATIONS[job.routing_group]
             if station == 'rice' and not config.get('rice_host'):
                 station = 'kitchen'
             config['host'] = config.get(f'{station}_host') or config.get('host', '')

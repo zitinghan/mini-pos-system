@@ -341,7 +341,7 @@ test('custom items route, edit, pay without paper and print only on request', as
   const form = page.getByRole('region', { name:'自定义餐点' });
   await form.getByLabel('餐点名称').fill('特别饭');
   await form.getByLabel('单价 (RM)').fill('8.50');
-  await form.getByLabel('制作档口').selectOption('RICE');
+  await form.getByLabel('备菜组').selectOption('RICE');
   await form.getByRole('button', { name:'增加自定义数量' }).click();
   await form.getByRole('checkbox', { name:'打包' }).check();
   await form.getByLabel('餐点备注（选填）').fill('不要辣');
@@ -352,7 +352,7 @@ test('custom items route, edit, pay without paper and print only on request', as
   await form.getByLabel('餐点名称').fill('特别饮料');
   await form.getByLabel('单价 (RM)').fill('2.20');
   await form.getByLabel('分类').selectOption('DRINKS');
-  await expect(form.getByLabel('制作档口')).toHaveValue('BEVERAGE');
+  await expect(form.getByLabel('备菜组')).toHaveValue('BEVERAGE');
   await form.getByRole('button', { name:'加入自定义草稿 · RM 2.20' }).click();
   await expect(page.getByText('预计 RM 19.20')).toBeVisible();
   const pending = page.waitForResponse((response) => response.url().endsWith('/submit') && response.request().method()==='POST');
@@ -364,7 +364,7 @@ test('custom items route, edit, pay without paper and print only on request', as
   await editor.getByLabel('餐点名称').fill('特别饭（改）');
   await editor.getByLabel('单价 (RM)').fill('9');
   await editor.getByRole('checkbox',{name:'打包'}).uncheck();
-  await expect(editor.getByLabel('制作档口')).toBeDisabled();
+  await expect(editor.getByLabel('备菜组')).toBeDisabled();
   await editor.getByRole('button',{name:'保存自定义修改 · RM 18.00'}).click();
   await expect(editor).toHaveCount(0);
   await expect(page.getByText('2 × 特别饭（改）',{exact:true})).toBeVisible();
@@ -458,7 +458,7 @@ test('wantan soup snack, bottom table remarks and cashier-entered offer', async 
   const submitted = page.waitForResponse((response) => response.url().endsWith('/submit') && response.request().method() === 'POST');
   await page.getByRole('button', { name: '确认下单 / 送档口' }).click();
   const result = await (await submitted).json();
-  expect(result.print_jobs.map((job: {routing_group:string}) => job.routing_group)).toEqual(['KITCHEN', 'BEVERAGE']);
+  expect(result.print_jobs.map((job: {routing_group:string}) => job.routing_group)).toEqual(['SNACKS', 'BEVERAGE']);
   await page.getByRole('button', { name: new RegExp(`^${table}`) }).click();
   await page.getByRole('button', { name: '查看账单 / 收款' }).click();
   await page.getByLabel('优惠后总价 (RM)').fill('18.50');
@@ -506,7 +506,7 @@ test('wantan soup replaces sauce without a surcharge and prints on the receipt',
   await expect(receipt).not.toContainText('黑酱');
 });
 
-test('rice portions, priority sides and three separate stall tickets', async ({ page }, info) => {
+test('rice portions, priority sides and five separate prep group tickets', async ({ page }, info) => {
   await page.goto('/');
   const required = (await (await page.request.get('/api/auth/setup-status')).json()).setup_required;
   await page.getByLabel('员工名称').fill('browser-owner');
@@ -534,26 +534,27 @@ test('rice portions, priority sides and three separate stall tickets', async ({ 
   await page.screenshot({ path: info.outputPath('priority-sides.png'), fullPage: true });
   await addDish('卤肉');
   await addDish('咖喱鸡');
+  await addDish('炸薯条');
   await page.getByRole('button', { name: /饮料 Drinks/ }).click();
   await addDish('Milo');
-  await expect(page.getByText('预计 RM 73.00')).toBeVisible();
+  await expect(page.getByText('预计 RM 80.00')).toBeVisible();
   const response = page.waitForResponse((entry) => entry.url().endsWith('/submit') && entry.request().method() === 'POST');
   await page.getByRole('button', { name: '确认下单 / 送档口' }).click();
   const submitted = await (await response).json();
-  expect(submitted.print_jobs.map((job: { routing_group: string }) => job.routing_group)).toEqual(['KITCHEN', 'RICE', 'BEVERAGE']);
+  expect(submitted.print_jobs.map((job: { routing_group: string }) => job.routing_group)).toEqual(['WANTAN_MEE', 'MEE_HOON_KUEH', 'RICE', 'SNACKS', 'BEVERAGE']);
   await page.getByRole('link', { name: /订单/ }).click();
-  for (const [index, station] of ['面档', '饭档', '饮料档'].entries()) {
+  for (const [index, station] of ['云吞面', '面粉糕', '饭类', '小吃', '饮料'].entries()) {
     const card = page.locator('.order-card').filter({ hasText: `任务 #${submitted.print_jobs[index].id}` });
     await expect(card.getByRole('heading', { name: `桌号 ${tableName}` })).toBeVisible();
     await expect(card).toContainText(station);
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await page.screenshot({ path: info.outputPath('three-stall-orders.png'), fullPage: true });
+  await page.screenshot({ path: info.outputPath('prep-group-orders.png'), fullPage: true });
   await page.getByRole('link', { name: /桌台/ }).click();
   await page.getByRole('button', { name: new RegExp(tableName) }).click();
   await page.getByRole('button', { name: '查看账单 / 收款' }).click();
   await page.getByRole('button', { name: '确认收款并清台' }).click();
-  await expect(page.getByRole('article', { name: '客户收据' })).toContainText('RM 73.00');
+  await expect(page.getByRole('article', { name: '客户收据' })).toContainText('RM 80.00');
 });
 
 test('first order, incremental kitchen ticket, cash payment and history', async ({ page }, info) => {
@@ -900,7 +901,7 @@ test('table books on submit, order remarks persist and unpaid edits print a corr
   const jobs = await (await page.request.get('/api/print-jobs', { headers })).json();
   const changes = jobs.filter((job: { batch_id: number; order_type: string }) => job.batch_id === submitted.batch_id && job.order_type === 'UPDATE');
   expect(changes).toHaveLength(1);
-  expect(changes[0].routing_group).toBe('KITCHEN');
+  expect(changes[0].routing_group).toBe('WANTAN_MEE');
   await page.getByRole('link', { name: /订单/ }).click();
   const correction = page.locator('.order-card').filter({ hasText: `任务 #${changes[0].id}` });
   await expect(correction).toContainText('更改单');

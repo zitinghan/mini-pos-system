@@ -325,7 +325,7 @@ export default function Session() {
     onSuccess: (result) => {
       refresh();
       useUI.getState().setNotice(
-        result.status === 'CANCELLED' ? `订单 #${result.order_number ?? result.batch_id} 已取消，不会重新下单。` : `订单 #${result.order_number ?? result.batch_id} 已保存；${result.print_jobs?.length ?? 1} 张制作单已排队，请在订单页查看面档 / 饭档 / 饮料档发送状态。`,
+        result.status === 'CANCELLED' ? `订单 #${result.order_number ?? result.batch_id} 已取消，不会重新下单。` : `订单 #${result.order_number ?? result.batch_id} 已保存；${result.print_jobs?.length ?? 1} 张制作单已排队，请在订单页查看各备菜组的发送状态。`,
       );
       navigate('/');
     },

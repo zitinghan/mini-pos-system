@@ -6,7 +6,17 @@ Settings starts in `mock` mode. Every successful worker render creates `/data/ti
 
 Version 1.1 tickets show 可可·南洋咖啡店, without the old Chinese/English shop headings. Table numbers, item quantities/names, and selected options use large 48-pixel text in raster mode, with long lines wrapped to the configured paper width. Text mode uses double-width, double-height printing for these lines. Each ticket has a unique print-job number, batch reference, local date/time, NEW / ADD-ON / REPRINT marker, portions, drink temperature, beer package/bottle count, and optional notes. Reprints retain REPRINT / 重印.
 
-Each new batch creates separate 面档, 饭档 and 饮料档 tickets for the nonempty stations. Noodles and existing snacks route to KITCHEN; 海南咖喱饭, 卤肉饭, 咖喱饭 and the 卤肉/咖喱鸡 sides route to RICE; drinks/beer route to BEVERAGE. Every item appears once. All tickets use the main printer when independent stations are disabled. Settings can enable separate IPs/ports for the three stalls. A blank rice IP uses the noodle destination for compatibility with existing two-printer setups. Existing combined and two-station jobs retain their snapshots and routing on reprint. See [rice menu and three-stall details](stalls-and-rice.md).
+A single order submission queues one ticket per nonempty prep group (备菜组). The tickets share the same table, order number and submission time. Each item appears on one ticket.
+
+| Prep group | Menu items |
+| --- | --- |
+| 云吞面 | Wantan mee |
+| 面粉糕 | Mee hoon kueh (面粉粿 on the menu) |
+| 饭类 | Rice dishes and the 卤肉 / 咖喱鸡 sides prepared at the rice station |
+| 小吃 | Snacks such as nuggets, fried wantan and fries |
+| 饮料 | Drinks, water and beer |
+
+With one printer, all tickets go to the main printer. In independent-printer mode, 云吞面, 面粉糕 and 小吃 go to 面档, 饭类 goes to 饭档, and 饮料 goes to 饮料档. A blank rice IP uses the 面档 destination. Settings can print one test ticket for each group.
 
 Customer receipts have an independent printer configuration: Windows USB RAW queue, network printer or mock. Payment and its original receipt job are committed together; refreshing the receipt page never sends another original job. See [customer receipt setup and safety](receipts.md) and [moving to another Windows PC](windows-pc-move.md).
 

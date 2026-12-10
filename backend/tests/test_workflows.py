@@ -174,11 +174,11 @@ def test_printer_failures_and_manual_reprint(client, headers, simulation, status
 def test_concurrent_workers_and_stale_claim(client, headers):
     client.post('/api/printers/test-print', headers=headers)
     with ThreadPoolExecutor(max_workers=4) as pool:
-        results = list(pool.map(lambda _: run_once(),range(4)))
-    assert results.count(True) == 3
+        results = list(pool.map(lambda _: run_once(),range(6)))
+    assert results.count(True) == 5
     with transaction() as db:
         jobs = list(db.scalars(select(PrintJob)))
-        assert len(jobs) == 3 and all(job.attempts == 1 and job.status == 'SENT' for job in jobs)
+        assert len(jobs) == 5 and all(job.attempts == 1 and job.status == 'SENT' for job in jobs)
         job = jobs[0]
         job_id = job.id
         assert job.attempts == 1

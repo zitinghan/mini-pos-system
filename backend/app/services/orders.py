@@ -7,7 +7,7 @@ from app.services import promotions
 from app.services import prepayments
 from app.services import order_numbers
 from app.database.seed import CUSTOM_ITEM_SKU
-from app.printing.stations import STATIONS
+from app.printing.stations import group_items, prep_group
 from app.models.entities import (MenuItem, MenuCategory, ModifierGroup, ModifierOption, MenuItemModifierGroup,
     TableSession, RestaurantTable, OrderBatch, OrderItem, OrderItemModifier, PrintJob, Payment, PaymentReversal, AuditLog, now)
 
@@ -42,7 +42,8 @@ def menu(db, *, include_hidden=False):
             'base_price': promotion.unit_price if promotion else item.base_price, 'regular_base_price': item.base_price,
             'active': item.active, 'sold_out': item.sold_out, 'promotion': promotions.data(promotion) if promotion else None,
             'sku': item.sku, 'category_code': category.code or 'MAINS', 'category_name': category.name,
-            'printer_group': item.printer_group or category.printer_group, 'display_order': item.display_order, 'description': item.description,
+            'printer_group': prep_group(item.printer_group or category.printer_group, category.code, item.sku),
+            'display_order': item.display_order, 'description': item.description,
             'complimentary': item.complimentary, 'verification_required': item.verification_required,
             'verification_note': item.verification_note,
             'groups': [{'id': g.id, 'name': g.name, 'minimum': g.minimum, 'maximum': g.maximum, 'required': g.minimum > 0,
@@ -110,7 +111,8 @@ def price_item(db, item_id, quantity, option_ids, *, campaigns=None, allow_unava
 def snapshot_item(db, item, source, options):
     category = db.get(MenuCategory, source.category_id)
     variant = next((option for option in options if option.unit_price is not None), None)
-    item.sku, item.category_code, item.printer_group = source.sku, category.code or 'MAINS', source.printer_group or category.printer_group
+    item.sku, item.category_code = source.sku, category.code or 'MAINS'
+    item.printer_group = prep_group(source.printer_group or category.printer_group, item.category_code, item.sku)
     item.description = source.description
     item.variant_name = variant.name if variant else None
     item.bottles_per_unit = variant.bottles if variant else 0
@@ -216,7 +218,7 @@ def submit(db, identity, key, user, notes=None, prepaid_label=None, prepaid_meth
         batch.prepaid_method = None
     if active_session(db, batch.session_id).status == 'PAYMENT_PENDING':
         raise HTTPException(409, 'Checkout in progress; cashier must resume ordering first')
-    items = list(db.scalars(select(OrderItem).where(OrderItem.batch_id == identity, OrderItem.status == 'DRAFT')))
+    items = list(db.scalars(select(OrderItem).where(OrderItem.batch_id == identity, OrderItem.status == 'DRAFT').order_by(OrderItem.id)))
     if not items:
         raise HTTPException(422, 'Cannot submit an empty order')
     # Revalidate current menu and snapshot final authoritative prices at submission.
@@ -225,6 +227,7 @@ def submit(db, identity, key, user, notes=None, prepaid_label=None, prepaid_meth
         if item.sku == CUSTOM_ITEM_SKU:
             from app.services.custom_items import validate_snapshot
             validate_snapshot(db, item)
+            item.printer_group = prep_group(item.printer_group, item.category_code)
             item.line_total, item.status = item.unit_price * item.quantity, 'SUBMITTED'
             continue
         modifiers = list(db.scalars(select(OrderItemModifier).where(OrderItemModifier.item_id == item.id)))
@@ -253,10 +256,8 @@ def submit(db, identity, key, user, notes=None, prepaid_label=None, prepaid_meth
         'time': batch.submitted_at, 'order_type': order_type, 'restaurant': '可可·南洋咖啡店', 'notes': batch.notes,
         'table_notes': session.notes, 'prepaid_label': batch.prepaid_label, 'prepaid_method': batch.prepaid_method, 'prepaid_amount': batch.prepaid_amount,
         'items': [item_data(db, i) for i in items]}
-    for station, _ in STATIONS:
-        station_items = [item for item in ticket['items'] if item['printer_group'] == station]
-        if station_items:
-            db.add(PrintJob(batch_id=batch.id, session_id=session.id, routing_group=station, ticket={**ticket, 'items': station_items}))
+    for station, station_items in group_items(ticket['items']):
+        db.add(PrintJob(batch_id=batch.id, session_id=session.id, routing_group=station, ticket={**ticket, 'items': station_items}))
     db.add(AuditLog(user_id=user['id'], action='SUBMIT_BATCH', request_key=key,
         details={'batch_id': batch.id, 'notes': batch.notes, 'prepaid_label': batch.prepaid_label, 'prepaid_method': batch.prepaid_method,
             'prepaid_amount': batch.prepaid_amount, 'requested_prepaid_amount': prepaid_amount if batch.prepaid_label else None}))

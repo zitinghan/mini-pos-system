@@ -57,7 +57,7 @@ def test_soup_replaces_sauce_and_is_preserved_on_bill_stall_ticket_and_receipt(c
     assert bill['total'] == 2000 and bill['items'][0]['modifiers'] == result.json()['modifiers']
     with transaction() as db:
         job = db.scalar(select(PrintJob).where(PrintJob.batch_id == batch))
-        assert job.routing_group == 'KITCHEN'
+        assert job.routing_group == 'WANTAN_MEE'
         ticket = deepcopy(job.ticket)
         text = '\n'.join(line for line, _ in ticket_lines(ticket))
         assert '汤' in text and '辣' in text and '加面' in text and '打包' in text

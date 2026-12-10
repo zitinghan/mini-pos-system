@@ -16,7 +16,7 @@ def add_custom(client, headers, batch, **changes):
     return client.post(f'/api/order-batches/{batch}/custom-items', headers=key(headers), json=custom(**changes))
 
 
-@pytest.mark.parametrize('station', ['KITCHEN', 'RICE', 'BEVERAGE'])
+@pytest.mark.parametrize('station', ['KITCHEN', 'WANTAN_MEE', 'MEE_HOON_KUEH', 'RICE', 'SNACKS', 'BEVERAGE'])
 def test_staff_custom_items_keep_manual_prices_and_share_existing_stall_workflow(client, headers, station):
     token = client.post('/api/auth/login', json={'name': 'staff', 'pin': '654321'}).json()['token']
     staff = {'Authorization': f'Bearer {token}'}
@@ -38,7 +38,7 @@ def test_staff_custom_items_keep_manual_prices_and_share_existing_stall_workflow
     with transaction() as db:
         tickets = list(db.scalars(select(PrintJob).where(PrintJob.batch_id == batch)))
         selected = [entry for job in tickets for entry in job.ticket['items'] if entry['is_custom']]
-        assert len(selected) == 1 and selected[0]['printer_group'] == station
+        assert len(selected) == 1 and selected[0]['printer_group'] == ('SNACKS' if station == 'KITCHEN' else station)
         text = '\n'.join(line for job in tickets for line, _ in ticket_lines(job.ticket))
         assert '特别餐点' in text and '打包' in text and '现做，少盐' in text
         original = deepcopy([job.ticket for job in tickets])

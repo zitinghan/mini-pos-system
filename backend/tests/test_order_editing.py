@@ -102,7 +102,7 @@ def test_submitted_edit_is_atomic_audited_frozen_for_free_changes_and_printed_on
     with transaction() as db:
         assert db.get(PrintJob, original_id).ticket == old_ticket
         correction = db.get(PrintJob, updated['change_print_job_id'])
-        assert correction.change_id and correction.routing_group == 'KITCHEN'
+        assert correction.change_id and correction.routing_group == 'WANTAN_MEE'
         assert correction.ticket['previous_items'][0]['quantity'] == 1
         assert correction.ticket['items'][0]['quantity'] == 2
         assert correction.ticket['order_type'] == 'UPDATE'

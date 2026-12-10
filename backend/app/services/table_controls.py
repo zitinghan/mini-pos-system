@@ -4,7 +4,7 @@ import json
 from fastapi import HTTPException
 from sqlalchemy import select
 from app.models.entities import OrderBatch, OrderItem, TableSession, Payment, AuditLog, PrintJob, RestaurantTable, now
-from app.printing.stations import STATIONS
+from app.printing.stations import group_items
 from app.services import orders
 
 
@@ -46,10 +46,7 @@ def finish(record, after, result):
 
 def print_notices(db, session, record, items, order_type, batch=None, reason='', note_scope=None):
     jobs = []
-    for station, _ in STATIONS:
-        relevant = [item for item in items if item['printer_group'] == station]
-        if not relevant:
-            continue
+    for station, relevant in group_items(items):
         ticket = {'table': orders.require(db, RestaurantTable, session.table_id).name,
             'session_id': session.id, 'scope': 'BATCH' if batch else 'TABLE', 'station': station,
             'time': now(), 'order_type': order_type, 'change_ref': record.id,
