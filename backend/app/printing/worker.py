@@ -1,3 +1,4 @@
+import errno
 import json
 import logging
 import socket
@@ -12,6 +13,10 @@ from app.printing.tickets import render, ticket_lines
 from app.printing.stations import STATIONS
 
 logger = logging.getLogger('keke.printing')
+CONNECT_RETRY_DELAYS = (3, 10)
+CONNECT_RETRY_ERRNOS = {errno.ENETDOWN, errno.ENETUNREACH, errno.EHOSTUNREACH}
+# Winsock uses different codes for network/host unreachable and host down.
+CONNECT_RETRY_WINERRORS = {10050, 10051, 10064, 10065}
 
 
 def recover_stale():
@@ -30,10 +35,15 @@ def run_once():
             previous.session_id == PrintJob.session_id),
             previous.routing_group == PrintJob.routing_group, previous.id < PrintJob.id,
             previous.status.in_(['PENDING', 'SENDING'])))
-        job = db.scalar(select(PrintJob).where(PrintJob.status == 'PENDING', ~preceding).order_by(PrintJob.id).limit(1))
+        job = db.scalar(select(PrintJob).where(
+            PrintJob.status == 'PENDING',
+            or_(PrintJob.retry_at.is_(None), PrintJob.retry_at <= now()),
+            ~preceding,
+        ).order_by(PrintJob.id).limit(1))
         if not job:
             return False
         job.status, job.claimed_at, job.attempts = 'SENDING', now(), job.attempts + 1
+        job.retry_at, job.error = None, None
         identity, ticket, reprint = job.id, {**job.ticket, 'ticket_number': job.id}, job.reprint
         config = db.get(PrinterConfiguration, 1).config.copy()
         if job.routing_group == 'RECEIPT':
@@ -53,6 +63,7 @@ def run_once():
     status, error, preview = 'SENT', None, None
     connection = None
     write_started = False
+    retry_connection = False
     try:
         OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
         output = OUTPUT_DIR / f'job-{identity}.png'
@@ -85,7 +96,15 @@ def run_once():
                 from app.printing.windows import WindowsRawPrinter
                 connection = WindowsRawPrinter(config['printer_name'])
             else:
-                connection = socket.create_connection((config['host'], config['port']), timeout=5)
+                try:
+                    connection = socket.create_connection((config['host'], config['port']), timeout=5)
+                except OSError as exc:
+                    retry_connection = (
+                        isinstance(exc, (TimeoutError, ConnectionError))
+                        or exc.errno in CONNECT_RETRY_ERRNOS
+                        or getattr(exc, 'winerror', None) in CONNECT_RETRY_WINERRORS
+                    )
+                    raise
                 connection.settimeout(10)
             write_started = True
             connection.sendall(payload)
@@ -99,12 +118,22 @@ def run_once():
             except Exception as exc:
                 status = 'UNKNOWN' if write_started else 'FAILED'
                 error = str(exc)[:1000]
+    retry_delay = None
     with transaction() as db:
         job = db.get(PrintJob, identity)
         # Do not overwrite a watchdog UNKNOWN result with a delayed success.
-        if job.status == 'SENDING':
-            job.status, job.error, job.preview = status, error, preview
-    logger.info(json.dumps({'event': 'print_result', 'job_id': identity, 'status': status, 'error': error}))
+        if job.status != 'SENDING':
+            return True
+        if retry_connection and job.connect_retries < len(CONNECT_RETRY_DELAYS):
+            retry_delay = CONNECT_RETRY_DELAYS[job.connect_retries]
+            job.connect_retries += 1
+            job.retry_at = (datetime.now(timezone.utc) + timedelta(seconds=retry_delay)).isoformat()
+            status = 'PENDING'
+        job.status, job.error, job.preview = status, error, preview
+    result = {'event': 'print_result', 'job_id': identity, 'status': status, 'error': error}
+    if retry_delay is not None:
+        result['retry_in_seconds'] = retry_delay
+    logger.info(json.dumps(result))
     return True
 
 

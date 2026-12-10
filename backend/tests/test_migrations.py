@@ -14,8 +14,29 @@ def test_migrate_seed_and_restart_without_data_loss(tmp_path):
         assert db.execute('SELECT COUNT(*) FROM restaurant_tables').fetchone()[0] == 20
         assert db.execute('SELECT COUNT(*) FROM menu_items').fetchone()[0] == 38
         assert db.execute('SELECT COUNT(*) FROM menu_items WHERE active=1').fetchone()[0] == 37
-        assert db.execute('SELECT version_num FROM alembic_version').fetchone()[0] == '0014_daily_order_numbers'
+        assert db.execute('SELECT version_num FROM alembic_version').fetchone()[0] == '0015_print_connection_retries'
         assert db.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'
+
+
+def test_print_retry_migration_preserves_existing_failures(tmp_path):
+    path = tmp_path / 'print-retry-migration.db'
+    env = {**os.environ, 'DATABASE_URL': f'sqlite:///{path}'}
+    command = [sys.executable, '-m', 'alembic', 'upgrade']
+    before = subprocess.run([*command, '0014_daily_order_numbers'], env=env, capture_output=True, text=True)
+    assert before.returncode == 0, before.stderr
+    timestamp = '2026-11-06T03:50:00+00:00'
+    with sqlite3.connect(path) as db:
+        db.execute(
+            'INSERT INTO print_jobs (created_at, updated_at, status, attempts, reprint, ticket, routing_group, error) '
+            'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+            (timestamp, timestamp, 'FAILED', 1, False, '{}', 'KITCHEN', 'timed out'),
+        )
+    after = subprocess.run([*command, 'head'], env=env, capture_output=True, text=True)
+    assert after.returncode == 0, after.stderr
+    with sqlite3.connect(path) as db:
+        assert db.execute('SELECT status, attempts, error, connect_retries, retry_at FROM print_jobs').fetchall() == [
+            ('FAILED', 1, 'timed out', 0, None),
+        ]
 
 
 def test_v1_upgrade_preserves_paid_history_and_adopts_legacy_names(tmp_path):

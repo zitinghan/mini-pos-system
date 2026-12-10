@@ -207,6 +207,8 @@ class PrintJob(Record, Base):
     printer_mode: Mapped[str | None]
     status: Mapped[str] = mapped_column(default='PENDING', index=True)
     attempts: Mapped[int] = mapped_column(default=0)
+    connect_retries: Mapped[int] = mapped_column(server_default='0')
+    retry_at: Mapped[str | None]
     reprint: Mapped[bool] = mapped_column(default=False)
     ticket: Mapped[dict] = mapped_column(JSON)
     error: Mapped[str | None]

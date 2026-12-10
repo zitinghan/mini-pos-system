@@ -25,7 +25,9 @@ Change simulation back to success, then use the administrator's reprint action t
 
 Submission and outbox insertion share one transaction. The worker claims a PENDING job as SENDING under an immediate SQLite transaction; it commits before rendering, connecting or sending. Partial unique indexes prevent two queued/sending jobs for the same batch and station, or for the same paid receipt. Multiple workers cannot claim the same row.
 
-Successful socket `sendall` means SENT, **not proof that paper emerged**. Connection/setup failures before any network write are FAILED. Once sending may have begun, any failure is UNKNOWN; a crash/stale claim older than two minutes also becomes UNKNOWN. No automatic resends are performed, even for safe connection failures: an operator controls retries. Manual action is required for UNKNOWN or SENT jobs after checking with the kitchen. Manual reprint requests carry a persistent idempotency key: retrying a lost HTTP response returns the same replacement job even if that job has already finished. Retry is rejected while another attempt is pending/sending. Print history exposes attempt counts and previous outcomes.
+Temporary failures opening a network printer connection, including timeouts, refused connections and unreachable hosts, put the same job back in PENDING. The worker waits 3 seconds for the first retry and 10 seconds for the second. The queue saves retry timing across worker restarts, and other eligible jobs can run during the wait. The job becomes FAILED after three unsuccessful attempts. Setup errors also become FAILED.
+
+Successful `sendall` means SENT. Verify physical output with the kitchen or cashier. Once sending may have begun, a failure becomes UNKNOWN and requires an operator to verify delivery before reprinting. A stale claim older than two minutes also becomes UNKNOWN. Manual reprints preserve history and carry a persistent idempotency key, so retrying a lost HTTP response returns the same replacement job. The UI shows the number of attempts and makes manual reprinting available after the job leaves PENDING or SENDING.
 
 ## Physical printer setup on the deployment host
 

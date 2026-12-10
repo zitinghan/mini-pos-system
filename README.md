@@ -179,7 +179,7 @@ Start with raster output for Chinese, 384 dots, and the cutter disabled. Save th
 | `FAILED` | Failure before transmission started |
 | `UNKNOWN` | Delivery may have occurred; check with the kitchen |
 
-Additional orders print only their new batch. Manual retries create history and display **REPRINT / 重印**. The worker does not automatically resend uncertain jobs. Mock mode supports success, connection failure, timeout, and uncertain delivery. See [printing details](docs/printing.md).
+Additional orders print only their new batch. For temporary network connection failures, the worker retries the same print job after 3 and 10 seconds. Once a send may have started, an uncertain job requires operator confirmation before reprinting. Manual reprints create history and display **REPRINT / 重印**. Mock mode supports success, connection failure, timeout, and uncertain delivery. See [printing details](docs/printing.md).
 
 ## Local development
 
